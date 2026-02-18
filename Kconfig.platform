@@ -146,3 +146,12 @@ config MCUX_COMPONENT_middleware.multicore.mcmgr.mcxw727
                MCUX_HW_DEVICE_MCXW727D
     help
         "Multicore Manger Porting Layer for MCX-W727"
+
+config MCUX_COMPONENT_middleware.multicore.mcmgr.imxrtl345
+    bool
+    default y
+#    select MCUX_COMPONENT_driver.event_ctrl
+    select MCUX_PRJSEG_module.dsp_support
+    depends on MCUX_HW_DEVICE_IMXRTL3459AAA
+    help
+        "Multicore Manger Porting Layer for i.MX rtl345"

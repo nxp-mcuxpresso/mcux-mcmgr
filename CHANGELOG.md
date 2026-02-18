@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fix RT1170/RT1160 core indexing changing with boot order: mcmgr_get_current_core_internal() no longer reads the OCOTP boot-core-select fuse at runtime to decide Core0/Core1. Core0/Core1 identity is now fixed per compile-time image side (CM7 = Core0, CM4 = Core1), matching the static s_mcmgrCores[] metadata table and the RT1180 implementation, regardless of which core actually boots first.
 
+- Added initial mcmgr support for i.mxrtl345 device
+
 ## [v5.3.0]
 
 ### Added

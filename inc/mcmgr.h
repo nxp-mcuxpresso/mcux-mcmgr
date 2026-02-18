@@ -67,10 +67,16 @@ typedef enum _mcmgr_core_type
     kMCMGR_CoreTypeCortexM7,
     /*! @brief Cortex M3 */
     kMCMGR_CoreTypeCortexM3,
-    /*! @brief Cortex M3 */
+    /*! @brief Hifi1 DSP */
     kMCMGR_CoreTypeDSPHifi1,
-    /*! @brief Cortex M3 */
-    kMCMGR_CoreTypeDSPHifi4
+    /*! @brief Hifi4 DSP */
+    kMCMGR_CoreTypeDSPHifi4,
+    /*! @brief Hifi5 DSP */
+    kMCMGR_CoreTypeDSPHifi5,
+    /*! @brief CoolFlux DSP3 */
+    kMCMGR_CoreTypeCoolfluxDSP3,
+    /*! @brief Cortex M55 */
+    kMCMGR_CoreTypeCortexM55
 } mcmgr_core_type_t;
 
 /*! @brief Enumeration that defines core. */

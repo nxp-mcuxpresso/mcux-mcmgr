@@ -274,3 +274,17 @@ if(CONFIG_MCUX_COMPONENT_middleware.multicore.mcmgr.mcxw727)
         SOURCES inc/platform/mcxw727/mcmgr_platform.h
     )
 endif()
+
+if(CONFIG_MCUX_COMPONENT_middleware.multicore.mcmgr.imxrtl345)
+    mcux_add_source(
+            SOURCES src/mcmgr_internal_core_api_imxrtl345.c
+    )
+
+    mcux_add_include(
+        INCLUDES inc/platform/imxrtl345/
+    )
+
+    mcux_add_source(
+        SOURCES inc/platform/imxrtl345/mcmgr_platform.h
+    )
+endif()
