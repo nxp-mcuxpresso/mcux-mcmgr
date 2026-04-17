@@ -33,6 +33,18 @@
 #define TEST_MU_BASE    MUB
 #endif
 
+#if (defined(KW43B43ZC7_NBU_SERIES))
+#define SH_MEM_TOTAL_SIZE (6144)
+#if defined(__ICCARM__) /* IAR Workbench */
+#pragma location = "rpmsg_sh_mem_section"
+char rpmsg_lite_base[SH_MEM_TOTAL_SIZE];
+#elif defined(__CC_ARM) || defined(__ARMCC_VERSION) /* Keil MDK */
+char rpmsg_lite_base[SH_MEM_TOTAL_SIZE] __attribute__((section("rpmsg_sh_mem_section")));
+#elif defined(__GNUC__)
+char rpmsg_lite_base[SH_MEM_TOTAL_SIZE] __attribute__((section(".noinit.$rpmsg_sh_mem")));
+#endif
+#endif
+
 /*******************************************************************************
  * Prototypes
  ******************************************************************************/
@@ -108,6 +120,11 @@ void run_tests(void *unused)
 
 int main(void)
 {
+#if (defined(KW43B43ZC7_NBU_SERIES))
+    while (*(uint32_t*)rpmsg_lite_base != (uint32_t)TEST_VALUE_16B) {};
+    *(uint32_t*)rpmsg_lite_base = 0;
+#endif
+
     BOARD_InitHardware();
 
     UnityBegin();

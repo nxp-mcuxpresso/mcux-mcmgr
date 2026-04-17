@@ -168,6 +168,10 @@ void mcmgr_test_start_register_trigger()
     // Did MCMGR_RegisterEvent function succeed?
     TEST_ASSERT(retVal == kStatus_MCMGR_Success);
 
+#if (defined(KW43B43ZC7_SERIES))
+    /* Remote core starts immediately after POR, sync primary and secondary core execution here */
+    *(uint32_t*)rpmsg_lite_base = (uint32_t)TEST_VALUE_16B;
+#endif
     retVal = MCMGR_StartCore(kMCMGR_Core1, BOOT_ADDRESS, TEST_ADDRESS, kMCMGR_Start_Synchronous);
 
     // NO DELAY HERE!

@@ -121,6 +121,9 @@ test_api_functions_primary_core:
     frdmk32l3a6@cm4: []
     kw47evk@cm33_core0: []
     kw47loc@cm33_core0: []
+# Do not execute as the minimalistic nbu image does not contain TZM preset data
+#    kw43evk@cm33_core0: []
+#    frdmkw43@cm33_core0: []
     frdmmcxl255@cm33: []
     frdmimxrt700@cm33_core0:
     - -armgcc@debug
