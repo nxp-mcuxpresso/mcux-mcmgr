@@ -73,17 +73,6 @@ void tearDown(void)
 {
 }
 
-/* This function is used for the Corn test automation framework
-   to breakpoint/stop the execution and to capture results
-   from the memory. It must be ensured that it will never be inlined
-   and optimized to allow proper address recognition and breakpoint
-   placement during the Corn execution. */
-__attribute__((noinline)) void CornBreakpointFunc(void)
-{
-    volatile int i = 0;
-    i++;
-}
-
 static volatile int exceptionEvent   = 0;
 static volatile int appEvent         = 0;
 static volatile int remoteCoreUpDone = 0;
@@ -306,7 +295,6 @@ int main(void)
     /* Trigger the event on the secondary side to start code that causes hardfault */
     MCMGR_TriggerEvent(kMCMGR_Core1, kMCMGR_RemoteApplicationEvent, HARDFAULT_TRIGGER_EVENT);
 
-    CornBreakpointFunc();
     while (1)
         ;
 }
