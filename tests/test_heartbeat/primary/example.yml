@@ -108,8 +108,8 @@ test_heartbeat_primary_core:
     - -mdk@hyperram_debug
     - -mdk@hyperram_release
     frdmk32l3a6@cm4: []
-    kw43evk@cm33_core0: []
-    frdmkw43@cm33_core0: []
+    kw43evk: []
+    frdmkw43: []
     frdmmcxl255@cm33: []
     frdmimxrt700@cm33_core0:
     - -armgcc@debug
