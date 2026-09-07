@@ -131,7 +131,14 @@ void mcmgr_test_init_success_sec_core()
         ;
 
     // write the test value
+#if (defined(KW43B43ZC7_NBU_SERIES))
+    /* On KW43, the NBU boots before MCMGR_StartCore is called so startupData received
+     * via GetStartupData is 0. Write directly to the shared memory region (rpmsg_lite_base)
+     * which maps to TEST_ADDRESS on the primary side. */
+    ((volatile uint32_t *)rpmsg_lite_base)[0] = TEST_VALUE;
+#else
     ((uint32_t *)startupData)[0] = TEST_VALUE;
+#endif
 
     // Now, start function on master can return
     // pass the TEST_VALUE_16B to the other side in the callback
@@ -200,8 +207,11 @@ void run_tests(void *unused)
 int main(void)
 {
 #if (defined(KW43B43ZC7_NBU_SERIES))
-    while (*(uint32_t*)rpmsg_lite_base != (uint32_t)TEST_VALUE_16B) {};
-    *(uint32_t*)rpmsg_lite_base = 0;
+    /* Remote core starts immediately after POR; spin until primary writes the sync
+     * barrier value, then clear it to signal readiness. Use volatile accesses to
+     * prevent IAR release-optimization from eliding the cross-core handshake. */
+    while (*(volatile uint32_t *)rpmsg_lite_base != (uint32_t)TEST_VALUE_16B) {};
+    *(volatile uint32_t *)rpmsg_lite_base = 0;
 #endif
 
     BOARD_InitHardware();
