@@ -8,6 +8,7 @@
 #include "mcmgr_internal_core_api.h"
 #include "fsl_device_registers.h"
 #include "fsl_mu.h"
+#include "mcmgr_mu_internal.h"
 
 
 /* MU TR/RR $MCMGR_MU_CHANNEL is managed by MCMGR */
@@ -227,27 +228,11 @@ mcmgr_status_t mcmgr_trigger_event_internal(mcmgr_core_t coreNum, mcmgr_event_ty
 
     uint32_t remoteData = (((uint32_t)type) << 16U) | (uint32_t)eventData;
 
-    /* When forcedWrite is false, execute the blocking call, i.e. wait until previously
-       sent data is processed. Otherwise, run the non-blocking version of the MU send function. */
-    if (false == forcedWrite)
-    {
-        /* This is a blocking call */
 #if defined(FSL_FEATURE_MU_SIDE_A)
-        MU_SendMsg(MU1_MUA, MCMGR_MU_CHANNEL, remoteData);
+    return mcmgr_mu_send(MU1_MUA, remoteData, forcedWrite);
 #elif defined(FSL_FEATURE_MU_SIDE_B)
-        MU_SendMsg(MU1_MUB, MCMGR_MU_CHANNEL, remoteData);
+    return mcmgr_mu_send(MU1_MUB, remoteData, forcedWrite);
 #endif
-    }
-    else
-    {
-        /* This is a non-blocking call */
-#if defined(FSL_FEATURE_MU_SIDE_A)
-        MU_SendMsgNonBlocking(MU1_MUA, MCMGR_MU_CHANNEL, remoteData);
-#elif defined(FSL_FEATURE_MU_SIDE_B)
-        MU_SendMsgNonBlocking(MU1_MUB, MCMGR_MU_CHANNEL, remoteData);
-#endif
-    }
-    return kStatus_MCMGR_Success;
 }
 
 /*!

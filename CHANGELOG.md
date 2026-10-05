@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- MCUX-91737: On MU-based platforms (i.MX RT1160, RT1170, RT1180, RT700, K32L3A6, KW43B43, MCXW70, MCXL20, MCXE32B), MCMGR_TriggerEventForce() no longer overwrites an event the remote core has not read yet. Such an event is now queued and sent from the MU TX empty interrupt, so an application event followed by an RPMsg-Lite notification is no longer lost. The blocking MCMGR_TriggerEvent() now checks and writes the MU TX register with interrupts disabled, and returns kStatus_MCMGR_Error when MCMGR_BUSY_POLL_COUNT expires.
+
 ## [v5.3.0]
 
 ### Added

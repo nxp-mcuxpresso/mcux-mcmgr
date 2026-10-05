@@ -8,9 +8,165 @@
 #include "fsl_mu.h"
 #include "mcmgr.h"
 #include "mcmgr_internal_core_api.h"
+#include "mcmgr_mu_internal.h"
 
 #define MU_ISR_FLAG_BASE (20U)
 #define MU_ISR_COUNT     (12U)
+
+#define MU_TX_EMPTY_FLAG_Mask(x) MU_TX_EMPTY_FLAG(x)
+#define MU_TX_EMPTY_FLAG(number) kMU_Tx##number##EmptyFlag
+#define mcmgr_mu_tx_empty_flag   MU_TX_EMPTY_FLAG_Mask(MCMGR_MU_CHANNEL)
+#define MU_TX_EMPTY_INT_Mask(x)  MU_TX_EMPTY_INT(x)
+#define MU_TX_EMPTY_INT(number)  kMU_Tx##number##EmptyInterruptEnable
+#define mcmgr_mu_tx_empty_int    MU_TX_EMPTY_INT_Mask(MCMGR_MU_CHANNEL)
+
+/* Forced messages that found the TX register occupied, kept per MU instance until the TX empty interrupt
+   writes them. Only accessed with interrupts disabled. */
+typedef struct
+{
+    MU_Type *base;
+    uint32_t msgs[MCMGR_MU_FORCED_QUEUE_SIZE];
+    uint32_t head;
+    uint32_t count;
+} mcmgr_mu_tx_queue_t;
+
+static mcmgr_mu_tx_queue_t s_mcmgrMuTxQueues[MCMGR_CORECOUNT];
+
+static bool mcmgr_mu_tx_empty(MU_Type *base)
+{
+    return (0U != (MU_GetStatusFlags(base) & (uint32_t)mcmgr_mu_tx_empty_flag));
+}
+
+static mcmgr_mu_tx_queue_t *mcmgr_mu_get_tx_queue(MU_Type *base, bool allocate)
+{
+    for (uint32_t i = 0U; i < (uint32_t)MCMGR_CORECOUNT; i++)
+    {
+        if (s_mcmgrMuTxQueues[i].base == base)
+        {
+            return &s_mcmgrMuTxQueues[i];
+        }
+    }
+    if (allocate)
+    {
+        for (uint32_t i = 0U; i < (uint32_t)MCMGR_CORECOUNT; i++)
+        {
+            if (s_mcmgrMuTxQueues[i].base == ((void *)0))
+            {
+                s_mcmgrMuTxQueues[i].base = base;
+                return &s_mcmgrMuTxQueues[i];
+            }
+        }
+    }
+    return ((void *)0);
+}
+
+static bool mcmgr_mu_tx_queue_contains(const mcmgr_mu_tx_queue_t *txQueue, uint32_t msg)
+{
+    for (uint32_t i = 0U; i < txQueue->count; i++)
+    {
+        if (txQueue->msgs[(txQueue->head + i) % MCMGR_MU_FORCED_QUEUE_SIZE] == msg)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+static mcmgr_status_t mcmgr_mu_send_blocking(MU_Type *base, uint32_t msg)
+{
+#if defined(MCMGR_BUSY_POLL_COUNT) && (MCMGR_BUSY_POLL_COUNT > 0)
+    uint32_t poll_count = MCMGR_BUSY_POLL_COUNT;
+#endif
+
+    for (;;)
+    {
+        /* Check and write atomically, otherwise the TX empty ISR could write a queued forced message
+           between the check and the write, and this write would overwrite it. */
+        uint32_t primask = DisableGlobalIRQ();
+        if (mcmgr_mu_tx_empty(base))
+        {
+            MU_SendMsgNonBlocking(base, MCMGR_MU_CHANNEL, msg);
+            EnableGlobalIRQ(primask);
+            return kStatus_MCMGR_Success;
+        }
+        EnableGlobalIRQ(primask);
+
+#if defined(MCMGR_BUSY_POLL_COUNT) && (MCMGR_BUSY_POLL_COUNT > 0)
+        if ((--poll_count) == 0U)
+        {
+            return kStatus_MCMGR_Error;
+        }
+#endif
+    }
+}
+
+/* Must not wait: it is used from ISRs and while the peer may not be servicing the MU yet. */
+static mcmgr_status_t mcmgr_mu_send_forced(MU_Type *base, uint32_t msg)
+{
+    mcmgr_status_t status = kStatus_MCMGR_Success;
+    uint32_t primask      = DisableGlobalIRQ();
+
+    mcmgr_mu_tx_queue_t *txQueue = mcmgr_mu_get_tx_queue(base, true);
+
+    if (txQueue == ((void *)0))
+    {
+        status = kStatus_MCMGR_Error;
+    }
+    else if ((0U == txQueue->count) && mcmgr_mu_tx_empty(base))
+    {
+        MU_SendMsgNonBlocking(base, MCMGR_MU_CHANNEL, msg);
+    }
+    else if (mcmgr_mu_tx_queue_contains(txQueue, msg))
+    {
+        /* Identical message already queued, the peer handles it once. */
+    }
+    else if (txQueue->count < MCMGR_MU_FORCED_QUEUE_SIZE)
+    {
+        txQueue->msgs[(txQueue->head + txQueue->count) % MCMGR_MU_FORCED_QUEUE_SIZE] = msg;
+        txQueue->count++;
+        MU_EnableInterrupts(base, (uint32_t)mcmgr_mu_tx_empty_int);
+    }
+    else
+    {
+        status = kStatus_MCMGR_Error;
+    }
+
+    EnableGlobalIRQ(primask);
+    return status;
+}
+
+mcmgr_status_t mcmgr_mu_send(MU_Type *base, uint32_t msg, bool forcedWrite)
+{
+    if (false == forcedWrite)
+    {
+        return mcmgr_mu_send_blocking(base, msg);
+    }
+    return mcmgr_mu_send_forced(base, msg);
+}
+
+/* Called from the MU ISR: write the oldest queued forced message once the peer has read the previous one. */
+static void mcmgr_mu_send_queued(MU_Type *base)
+{
+    uint32_t primask = DisableGlobalIRQ();
+
+    mcmgr_mu_tx_queue_t *txQueue = mcmgr_mu_get_tx_queue(base, false);
+
+    if (txQueue != ((void *)0))
+    {
+        if ((txQueue->count > 0U) && mcmgr_mu_tx_empty(base))
+        {
+            MU_SendMsgNonBlocking(base, MCMGR_MU_CHANNEL, txQueue->msgs[txQueue->head]);
+            txQueue->head = (txQueue->head + 1U) % MCMGR_MU_FORCED_QUEUE_SIZE;
+            txQueue->count--;
+        }
+        if (0U == txQueue->count)
+        {
+            MU_DisableInterrupts(base, (uint32_t)mcmgr_mu_tx_empty_int);
+        }
+    }
+
+    EnableGlobalIRQ(primask);
+}
 
 /* Weak MU ISR stubs */
 /* implement these in your application to override */
@@ -96,6 +252,8 @@ static void mu_isr(MU_Type *base, mcmgr_core_t coreNum)
         return;
     }
 #endif
+
+    mcmgr_mu_send_queued(base);
 
     /* Traverse all TE/RF/GIP status flags and call respective callbacks for pending flags */
 

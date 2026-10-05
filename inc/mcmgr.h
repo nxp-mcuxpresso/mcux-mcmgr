@@ -322,7 +322,13 @@ mcmgr_status_t MCMGR_TriggerEvent(mcmgr_core_t coreNum, mcmgr_event_type_t type,
  * @brief Trigger event handler, force version
  *
  * This function triggers an event handler
- * on the remote core, force version that does not check the consumption of previously sent data.
+ * on the remote core, force version that does not wait for the consumption of previously sent data.
+ * It can be called from interrupt context.
+ * On MU-based platforms, an event that cannot be written because the previously sent data has not been
+ * consumed yet is queued and sent from the MU TX empty interrupt instead of overwriting the previous data.
+ *
+ * @note MCMGR_TriggerEvent() and MCMGR_TriggerEventForce() do not confirm that the remote core has
+ *       received the event. Use an application-level acknowledgment when delivery must be confirmed.
  *
  * @param[in] coreNum Enum of core to be triggered.
  * @param[in] type Type of the event.

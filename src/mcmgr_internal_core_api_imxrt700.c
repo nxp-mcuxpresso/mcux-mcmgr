@@ -8,6 +8,7 @@
 #include "mcmgr_internal_core_api.h"
 #include "fsl_device_registers.h"
 #include "fsl_mu.h"
+#include "mcmgr_mu_internal.h"
 #include "board.h"
 
 /* At start make decision for what core mcmgr is build for at the compile time */
@@ -546,18 +547,7 @@ mcmgr_status_t mcmgr_trigger_event_internal(mcmgr_core_t coreNum, mcmgr_event_ty
         return kStatus_MCMGR_Error;
     }
 
-    /* When forcedWrite is false, execute the blocking call, i.e. wait until previously
-       sent data is processed. Otherwise, run the non-blocking version of the MU send function. */
-    if (false == forcedWrite)
-    {
-        MU_SendMsg(mu, MCMGR_MU_CHANNEL, remoteData);
-    }
-    else
-    {
-        MU_SendMsgNonBlocking(mu, MCMGR_MU_CHANNEL, remoteData);
-    }
-
-    return kStatus_MCMGR_Success;
+    return mcmgr_mu_send(mu, remoteData, forcedWrite);
 }
 
 /*!

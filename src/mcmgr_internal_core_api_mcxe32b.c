@@ -28,6 +28,7 @@
 #include "mcmgr_internal_core_api.h"
 #include "fsl_device_registers.h"
 #include "fsl_mu.h"
+#include "mcmgr_mu_internal.h"
 
 
 /*
@@ -341,32 +342,16 @@ mcmgr_status_t mcmgr_trigger_event_internal(mcmgr_core_t coreNum, mcmgr_event_ty
      * The RX handler (mcmgr_mu_channel_handler) unpacks the same way. */
     uint32_t remoteData = (((uint32_t)type) << 16U) | (uint32_t)eventData;
 
-    if (false == forcedWrite)
-    {
-        /* Blocking send */
-#if defined(MCMGR_BUILD_FOR_CORE_0)
-        MU_SendMsg(MU2_A, MCMGR_MU_CHANNEL, remoteData);
-#elif defined(MCMGR_BUILD_FOR_CORE_1)
-        MU_SendMsg(MU2_B, MCMGR_MU_CHANNEL, remoteData);
-#endif
-    }
-    else
-    {
-        /* Non-blocking send */
-#if defined(MCMGR_BUILD_FOR_CORE_0)
-        MU_SendMsgNonBlocking(MU2_A, MCMGR_MU_CHANNEL, remoteData);
-#elif defined(MCMGR_BUILD_FOR_CORE_1)
-        MU_SendMsgNonBlocking(MU2_B, MCMGR_MU_CHANNEL, remoteData);
-#endif
-    }
-
     /*
      * Writing the MU TX register sets the RX-full flag on the peer side, which
      * raises the peer's dedicated MU2 RX NVIC line directly. No additional
      * doorbell is required on MCXE32B now that MU2 exposes dedicated NVIC lines.
      */
-
-    return kStatus_MCMGR_Success;
+#if defined(MCMGR_BUILD_FOR_CORE_0)
+    return mcmgr_mu_send(MU2_A, remoteData, forcedWrite);
+#elif defined(MCMGR_BUILD_FOR_CORE_1)
+    return mcmgr_mu_send(MU2_B, remoteData, forcedWrite);
+#endif
 }
 
 
