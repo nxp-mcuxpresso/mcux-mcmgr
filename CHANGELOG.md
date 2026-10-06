@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Kconfig MCMGR_MU_FORCED_QUEUE_SIZE (forced events that can wait per MU, default 2, 3 on KW43B43 and MCXW70) and MCMGR_MU_RPMSG_DOORBELL_SLOTS (distinct RPMsg-Lite doorbells that can wait per MU, default 2, 8 on i.MX RT700). Both can also be set with a compiler definition.
 
+- Fix RT1170/RT1160 core indexing changing with boot order: mcmgr_get_current_core_internal() no longer reads the OCOTP boot-core-select fuse at runtime to decide Core0/Core1. Core0/Core1 identity is now fixed per compile-time image side (CM7 = Core0, CM4 = Core1), matching the static s_mcmgrCores[] metadata table and the RT1180 implementation, regardless of which core actually boots first.
+
 ## [v5.3.0]
 
 ### Added

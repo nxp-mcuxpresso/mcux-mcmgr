@@ -11,9 +11,6 @@
 #include "mcmgr_mu_internal.h"
 
 
-/* Boot Core Selection Fuse bit */
-#define BT_CORE_SEL_BIT 0x1000u
-
 /* MU TR/RR $MCMGR_MU_CHANNEL is managed by MCMGR */
 #define MU_RX_ISR_Handler(x)     MU_RX_ISR(x)
 #define MU_RX_ISR(number)        MU_Rx##number##FullFlagISR
@@ -262,27 +259,9 @@ mcmgr_status_t mcmgr_get_core_property_internal(mcmgr_core_t coreNum,
 mcmgr_core_t mcmgr_get_current_core_internal(void)
 {
 #if defined(FSL_FEATURE_MU_SIDE_A)
-    if (0U == (OCOTP->FUSEN[22].FUSE & BT_CORE_SEL_BIT))
-    {
-        /* CM4 is the boot core */
-        return kMCMGR_Core0;
-    }
-    else
-    {
-        /* CM7 is the boot core */
-        return kMCMGR_Core1;
-    }
-#else
-    if (0U == (OCOTP->FUSEN[22].FUSE & BT_CORE_SEL_BIT))
-    {
-        /* CM4 is the boot core */
-        return kMCMGR_Core1;
-    }
-    else
-    {
-        /* CM7 is the boot core */
-        return kMCMGR_Core0;
-    }
+    return kMCMGR_Core0;
+#else /* FSL_FEATURE_MU_SIDE_B */
+    return kMCMGR_Core1;
 #endif
 }
 
