@@ -329,7 +329,8 @@ mcmgr_status_t MCMGR_TriggerEvent(mcmgr_core_t coreNum, mcmgr_event_type_t type,
  * On MU-based platforms, an event that cannot be written because the previously sent data has not been
  * consumed yet is queued and sent from the MU TX empty interrupt, in the order of the calls, instead of
  * overwriting the previous data:
- * - kMCMGR_RemoteRPMsgEvent (RPMsg-Lite doorbell): a doorbell identical to one already waiting is merged into it.
+ * - kMCMGR_RemoteRPMsgEvent (RPMsg-Lite doorbell): a doorbell identical to one the remote core has not read yet,
+ *   still in the MU register or waiting, is merged into it, so a stream of identical doorbells never waits.
  *   Up to MCMGR_MU_RPMSG_DOORBELL_SLOTS distinct doorbells can wait.
  * - Any other event: never merged. Up to MCMGR_MU_FORCED_QUEUE_SIZE events can wait; when the queue is full,
  *   kStatus_MCMGR_Error is returned and the event is not sent.

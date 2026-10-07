@@ -35,6 +35,8 @@ typedef struct
     uint32_t doorbellCount;   /* waiting RPMsg-Lite doorbells, at most MCMGR_MU_RPMSG_DOORBELL_SLOTS */
     uint32_t queuedSeq;       /* number of messages ever queued */
     uint32_t sentSeq;         /* number of queued messages written or dropped */
+    uint32_t lastSent;        /* last message written to the TX register */
+    bool lastSentValid;       /* lastSent is known (false after a reset) */
 } mcmgr_mu_tx_queue_t;
 
 static mcmgr_mu_tx_queue_t s_mcmgrMuTxQueues[MCMGR_CORECOUNT];
@@ -97,12 +99,20 @@ static void mcmgr_mu_update_tx_int(const mcmgr_mu_tx_queue_t *txQueue)
     }
 }
 
+/* Write a message to the TX register, which must be empty, and remember it. */
+static void mcmgr_mu_tx_write(mcmgr_mu_tx_queue_t *txQueue, uint32_t msg)
+{
+    MU_SendMsgNonBlocking(txQueue->base, MCMGR_MU_CHANNEL, msg);
+    txQueue->lastSent      = msg;
+    txQueue->lastSentValid = true;
+}
+
 /* Write the oldest waiting message. The TX register must be empty and the queue must not be empty. */
 static void mcmgr_mu_write_queued(mcmgr_mu_tx_queue_t *txQueue)
 {
     uint32_t msg = txQueue->msgs[txQueue->head];
 
-    MU_SendMsgNonBlocking(txQueue->base, MCMGR_MU_CHANNEL, msg);
+    mcmgr_mu_tx_write(txQueue, msg);
     txQueue->head = (txQueue->head + 1U) % MCMGR_MU_TX_QUEUE_LENGTH;
     txQueue->count--;
     if (mcmgr_mu_is_doorbell(msg))
@@ -122,6 +132,7 @@ static void mcmgr_mu_tx_queue_clear(mcmgr_mu_tx_queue_t *txQueue)
     txQueue->count         = 0U;
     txQueue->eventCount    = 0U;
     txQueue->doorbellCount = 0U;
+    txQueue->lastSentValid = false;
     /* Dropped messages count as written, so a blocking send waiting for them does not wait forever. */
     txQueue->sentSeq = txQueue->queuedSeq;
     mcmgr_mu_update_tx_int(txQueue);
@@ -161,7 +172,7 @@ static mcmgr_status_t mcmgr_mu_send_blocking(MU_Type *base, uint32_t msg)
             }
             else
             {
-                MU_SendMsgNonBlocking(base, MCMGR_MU_CHANNEL, msg);
+                mcmgr_mu_tx_write(txQueue, msg);
                 break;
             }
         }
@@ -189,19 +200,31 @@ static mcmgr_status_t mcmgr_mu_send_forced(MU_Type *base, uint32_t msg)
     uint32_t primask             = DisableGlobalIRQ();
     mcmgr_mu_tx_queue_t *txQueue = mcmgr_mu_get_tx_queue(base, true);
 
+    if ((txQueue != ((void *)0)) && (txQueue->count > 0U) && mcmgr_mu_tx_empty(base))
+    {
+        /* The remote core has read the previous message but the TX empty interrupt has not run yet (for example
+           because interrupts are masked here): send the oldest waiting message now instead of waiting for it. */
+        mcmgr_mu_write_queued(txQueue);
+    }
+
     if (txQueue == ((void *)0))
     {
         status = kStatus_MCMGR_Error;
     }
     else if ((0U == txQueue->count) && mcmgr_mu_tx_empty(base))
     {
-        MU_SendMsgNonBlocking(base, MCMGR_MU_CHANNEL, msg);
+        mcmgr_mu_tx_write(txQueue, msg);
     }
     else if (mcmgr_mu_is_doorbell(msg))
     {
-        /* A waiting identical doorbell already makes the remote core process that virtqueue, and it does so
-           after reading the doorbell, so it also sees the data behind this one. */
-        if (!mcmgr_mu_tx_queue_contains(txQueue, msg))
+        /* A doorbell identical to one the remote core has not read yet, either still in the TX register or
+           waiting in the queue, is merged into it: the remote core processes the whole virtqueue after reading
+           that doorbell, so it also sees the data behind this one. Merging with the doorbell in the TX register
+           keeps doorbell streams from queuing at all, so they never depend on the TX empty interrupt, which may
+           not wake a core in low power. */
+        bool inTxRegister = txQueue->lastSentValid && (txQueue->lastSent == msg) && !mcmgr_mu_tx_empty(base);
+
+        if (!inTxRegister && !mcmgr_mu_tx_queue_contains(txQueue, msg))
         {
             if (txQueue->doorbellCount < (uint32_t)MCMGR_MU_RPMSG_DOORBELL_SLOTS)
             {

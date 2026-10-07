@@ -140,8 +140,10 @@ read it:
 
 - A forced event that finds the MU register occupied is queued and sent from the MU TX empty interrupt.
   Forced events are sent in the order of the calls.
-- An RPMsg-Lite doorbell (`kMCMGR_RemoteRPMsgEvent`) identical to one already waiting is merged into it,
-  because one doorbell makes the remote core process the whole virtqueue.
+- An RPMsg-Lite doorbell (`kMCMGR_RemoteRPMsgEvent`) identical to one the remote core has not read yet, still in
+  the MU register or waiting, is merged into it, because one doorbell makes the remote core process the whole
+  virtqueue. A stream of identical doorbells therefore never waits for the MU TX empty interrupt, which may not
+  wake a core in low power.
 - Any other forced event is never merged. If `MCMGR_MU_FORCED_QUEUE_SIZE` events are already waiting,
   `MCMGR_TriggerEventForce()` returns `kStatus_MCMGR_Error` and does not send the event.
 - `MCMGR_TriggerEvent()` is sent after the forced events queued before the call, so it cannot overtake them.
