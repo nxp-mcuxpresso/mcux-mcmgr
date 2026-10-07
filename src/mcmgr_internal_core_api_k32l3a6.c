@@ -69,6 +69,9 @@ static mcmgr_status_t mcmgr_platform_init_internal_early(mcmgr_core_t coreNum)
             return kStatus_MCMGR_Error;
     }
 
+    /* Start without messages queued for a previous run */
+    mcmgr_mu_tx_queue_reset_all();
+
     /* Trigger core up event here, core is starting! */
     return mcmgr_trigger_event_internal(target_core, kMCMGR_RemoteCoreUpEvent, 0U, false);
 }

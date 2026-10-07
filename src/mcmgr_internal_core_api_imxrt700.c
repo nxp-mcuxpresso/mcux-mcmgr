@@ -78,6 +78,9 @@ static void init_mu(MU_Type *base)
     }
     uint32_t flags = MU_GetStatusFlags(base);
     MU_ClearStatusFlags(base, flags);
+
+    /* Start without messages queued for a previous run */
+    mcmgr_mu_tx_queue_reset(base);
 }
 
 static mcmgr_status_t mcmgr_platform_init_internal_early(mcmgr_core_t coreNum)

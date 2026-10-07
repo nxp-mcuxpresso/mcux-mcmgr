@@ -125,6 +125,52 @@ void main()
 }
 ```
 
+## Sending events to the remote core
+
+MCMGR events are sent with one of two functions:
+
+- `MCMGR_TriggerEvent()` waits until the remote core has read the previously sent data, then sends the event.
+  Use it from task or thread context.
+- `MCMGR_TriggerEventForce()` never waits, so it can be called from interrupt context. RPMsg-Lite uses it for
+  its notifications (doorbells) when `RL_USE_MCMGR_IPC_ISR_HANDLER` is enabled.
+
+On MU-based platforms (i.MX RT1160, RT1170, RT1180, RT700, K32L3A6, KW43B43, MCXW70, MCXL20, MCXE32B), all
+events share one MU register. MCMGR guarantees that an event is never overwritten before the remote core has
+read it:
+
+- A forced event that finds the MU register occupied is queued and sent from the MU TX empty interrupt.
+  Forced events are sent in the order of the calls.
+- An RPMsg-Lite doorbell (`kMCMGR_RemoteRPMsgEvent`) identical to one already waiting is merged into it,
+  because one doorbell makes the remote core process the whole virtqueue.
+- Any other forced event is never merged. If `MCMGR_MU_FORCED_QUEUE_SIZE` events are already waiting,
+  `MCMGR_TriggerEventForce()` returns `kStatus_MCMGR_Error` and does not send the event.
+- `MCMGR_TriggerEvent()` is sent after the forced events queued before the call, so it cannot overtake them.
+- Waiting events are dropped by `MCMGR_Init()` and when the remote core is reset.
+
+A successful return means the event was sent or queued without overwriting anything. It does not confirm that
+the remote core received the event. Use an application-level acknowledgment when delivery must be confirmed.
+
+## Configuration
+
+The options below are set in Kconfig, for example in the application `prj.conf`. Each one can also be set with a
+compiler definition of the same name, for example `-DMCMGR_MU_FORCED_QUEUE_SIZE=4`, which takes precedence over
+Kconfig. Projects without Kconfig use the default from the platform `mcmgr_platform.h`.
+
+| Option | Default | Description |
+|---|---|---|
+| `MCMGR_BUSY_POLL_COUNT` | 0 | Maximum number of iterations of MCMGR waiting loops before they return an error. 0 waits indefinitely. |
+| `MCMGR_REMOTE_APP_EVENT_COUNT` | 1 | Number of application events, `kMCMGR_RemoteApplicationEvent` to `kMCMGR_RemoteApplicationEvent4` (1 to 5). |
+| `MCMGR_MU_FORCED_QUEUE_SIZE` | 2; 3 on KW43B43 and MCXW70 | MU-based platforms only. Number of forced events, RPMsg-Lite doorbells excluded, that can wait per MU (0 to 32). KW43B43 and MCXW70 reserve one entry for the wireless framework NBU fault trigger. |
+| `MCMGR_MU_RPMSG_DOORBELL_SLOTS` | 2; 8 on i.MX RT700 | MU-based platforms only. Number of distinct RPMsg-Lite doorbells that can wait per MU (1 to 64): 2 per RPMsg-Lite link (one per vring) times the links using the MU. i.MX RT700 allows up to 4 links per core pair. |
+
+Example `prj.conf` for an application that sends up to four forced events in a row:
+
+```
+CONFIG_MCMGR_MU_FORCED_QUEUE_SIZE=4
+```
+
+Each queue entry costs 4 bytes per MU instance.
+
 ## MCMGR Data Exchange Diagram
 
 The following picture shows how the handshakes are supposed to work between the two cores in the MCMGR software.

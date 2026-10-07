@@ -9,7 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- MCUX-91737: On MU-based platforms (i.MX RT1160, RT1170, RT1180, RT700, K32L3A6, KW43B43, MCXW70, MCXL20, MCXE32B), MCMGR_TriggerEventForce() no longer overwrites an event the remote core has not read yet. Such an event is now queued and sent from the MU TX empty interrupt, so an application event followed by an RPMsg-Lite notification is no longer lost. The blocking MCMGR_TriggerEvent() now checks and writes the MU TX register with interrupts disabled, and returns kStatus_MCMGR_Error when MCMGR_BUSY_POLL_COUNT expires.
+- MCUX-91737: On MU-based platforms (i.MX RT1160, RT1170, RT1180, RT700, K32L3A6, KW43B43, MCXW70, MCXL20, MCXE32B), MCMGR_TriggerEventForce() no longer overwrites an event the remote core has not read yet. Such an event is now queued and sent from the MU TX empty interrupt in the order of the calls, so an application event followed by an RPMsg-Lite notification is no longer lost. RPMsg-Lite doorbells identical to one already waiting are merged; other forced events are never merged and return kStatus_MCMGR_Error when their queue is full. The blocking MCMGR_TriggerEvent() now checks and writes the MU TX register with interrupts disabled, is sent after forced events queued before it, and returns kStatus_MCMGR_Error when MCMGR_BUSY_POLL_COUNT expires. Queued events are dropped on MCMGR_Init() and when the remote core is reset.
+
+### Added
+
+- Kconfig MCMGR_MU_FORCED_QUEUE_SIZE (forced events that can wait per MU, default 2, 3 on KW43B43 and MCXW70) and MCMGR_MU_RPMSG_DOORBELL_SLOTS (distinct RPMsg-Lite doorbells that can wait per MU, default 2, 8 on i.MX RT700). Both can also be set with a compiler definition.
 
 ## [v5.3.0]
 

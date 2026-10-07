@@ -20,14 +20,21 @@
 #define MU_TX_EMPTY_INT(number)  kMU_Tx##number##EmptyInterruptEnable
 #define mcmgr_mu_tx_empty_int    MU_TX_EMPTY_INT_Mask(MCMGR_MU_CHANNEL)
 
-/* Forced messages that found the TX register occupied, kept per MU instance until the TX empty interrupt
-   writes them. Only accessed with interrupts disabled. */
+#define MCMGR_MU_TX_QUEUE_LENGTH ((uint32_t)MCMGR_MU_FORCED_QUEUE_SIZE + (uint32_t)MCMGR_MU_RPMSG_DOORBELL_SLOTS)
+
+/* Messages waiting for the MU TX register, kept per MU instance. Forced events and RPMsg-Lite doorbells share
+   one FIFO so they are written in the order they were sent; each kind has its own limit so doorbells always
+   find room. Only accessed with interrupts disabled. */
 typedef struct
 {
     MU_Type *base;
-    uint32_t msgs[MCMGR_MU_FORCED_QUEUE_SIZE];
+    uint32_t msgs[MCMGR_MU_TX_QUEUE_LENGTH];
     uint32_t head;
-    uint32_t count;
+    uint32_t count;           /* all waiting messages */
+    uint32_t eventCount;      /* waiting forced events, at most MCMGR_MU_FORCED_QUEUE_SIZE */
+    uint32_t doorbellCount;   /* waiting RPMsg-Lite doorbells, at most MCMGR_MU_RPMSG_DOORBELL_SLOTS */
+    uint32_t queuedSeq;       /* number of messages ever queued */
+    uint32_t sentSeq;         /* number of queued messages written or dropped */
 } mcmgr_mu_tx_queue_t;
 
 static mcmgr_mu_tx_queue_t s_mcmgrMuTxQueues[MCMGR_CORECOUNT];
@@ -35,6 +42,11 @@ static mcmgr_mu_tx_queue_t s_mcmgrMuTxQueues[MCMGR_CORECOUNT];
 static bool mcmgr_mu_tx_empty(MU_Type *base)
 {
     return (0U != (MU_GetStatusFlags(base) & (uint32_t)mcmgr_mu_tx_empty_flag));
+}
+
+static bool mcmgr_mu_is_doorbell(uint32_t msg)
+{
+    return ((msg >> 16U) == (uint32_t)kMCMGR_RemoteRPMsgEvent);
 }
 
 static mcmgr_mu_tx_queue_t *mcmgr_mu_get_tx_queue(MU_Type *base, bool allocate)
@@ -64,7 +76,7 @@ static bool mcmgr_mu_tx_queue_contains(const mcmgr_mu_tx_queue_t *txQueue, uint3
 {
     for (uint32_t i = 0U; i < txQueue->count; i++)
     {
-        if (txQueue->msgs[(txQueue->head + i) % MCMGR_MU_FORCED_QUEUE_SIZE] == msg)
+        if (txQueue->msgs[(txQueue->head + i) % MCMGR_MU_TX_QUEUE_LENGTH] == msg)
         {
             return true;
         }
@@ -72,40 +84,109 @@ static bool mcmgr_mu_tx_queue_contains(const mcmgr_mu_tx_queue_t *txQueue, uint3
     return false;
 }
 
+/* The TX empty interrupt is enabled only while messages are waiting, otherwise it would fire continuously. */
+static void mcmgr_mu_update_tx_int(const mcmgr_mu_tx_queue_t *txQueue)
+{
+    if (txQueue->count > 0U)
+    {
+        MU_EnableInterrupts(txQueue->base, (uint32_t)mcmgr_mu_tx_empty_int);
+    }
+    else
+    {
+        MU_DisableInterrupts(txQueue->base, (uint32_t)mcmgr_mu_tx_empty_int);
+    }
+}
+
+/* Write the oldest waiting message. The TX register must be empty and the queue must not be empty. */
+static void mcmgr_mu_write_queued(mcmgr_mu_tx_queue_t *txQueue)
+{
+    uint32_t msg = txQueue->msgs[txQueue->head];
+
+    MU_SendMsgNonBlocking(txQueue->base, MCMGR_MU_CHANNEL, msg);
+    txQueue->head = (txQueue->head + 1U) % MCMGR_MU_TX_QUEUE_LENGTH;
+    txQueue->count--;
+    if (mcmgr_mu_is_doorbell(msg))
+    {
+        txQueue->doorbellCount--;
+    }
+    else
+    {
+        txQueue->eventCount--;
+    }
+    txQueue->sentSeq++;
+}
+
+static void mcmgr_mu_tx_queue_clear(mcmgr_mu_tx_queue_t *txQueue)
+{
+    txQueue->head          = 0U;
+    txQueue->count         = 0U;
+    txQueue->eventCount    = 0U;
+    txQueue->doorbellCount = 0U;
+    /* Dropped messages count as written, so a blocking send waiting for them does not wait forever. */
+    txQueue->sentSeq = txQueue->queuedSeq;
+    mcmgr_mu_update_tx_int(txQueue);
+}
+
 static mcmgr_status_t mcmgr_mu_send_blocking(MU_Type *base, uint32_t msg)
 {
+    mcmgr_status_t status = kStatus_MCMGR_Success;
 #if defined(MCMGR_BUSY_POLL_COUNT) && (MCMGR_BUSY_POLL_COUNT > 0)
     uint32_t poll_count = MCMGR_BUSY_POLL_COUNT;
 #endif
+    uint32_t primask             = DisableGlobalIRQ();
+    mcmgr_mu_tx_queue_t *txQueue = mcmgr_mu_get_tx_queue(base, true);
+
+    if (txQueue == ((void *)0))
+    {
+        EnableGlobalIRQ(primask);
+        return kStatus_MCMGR_Error;
+    }
+
+    /* Forced messages queued before this call are written first, so this message cannot overtake them.
+       They are normally written by the TX empty interrupt; this loop writes them itself when that interrupt
+       cannot run, for example when called from an interrupt of the same or higher priority. */
+    uint32_t sentTarget = txQueue->queuedSeq;
+    EnableGlobalIRQ(primask);
 
     for (;;)
     {
-        /* Check and write atomically, otherwise the TX empty ISR could write a queued forced message
-           between the check and the write, and this write would overwrite it. */
-        uint32_t primask = DisableGlobalIRQ();
+        /* Check and write atomically, otherwise a forced send from an interrupt could write between the check
+           and the write, and this write would overwrite it. */
+        primask = DisableGlobalIRQ();
         if (mcmgr_mu_tx_empty(base))
         {
-            MU_SendMsgNonBlocking(base, MCMGR_MU_CHANNEL, msg);
-            EnableGlobalIRQ(primask);
-            return kStatus_MCMGR_Success;
+            if ((int32_t)(txQueue->sentSeq - sentTarget) < 0)
+            {
+                mcmgr_mu_write_queued(txQueue);
+            }
+            else
+            {
+                MU_SendMsgNonBlocking(base, MCMGR_MU_CHANNEL, msg);
+                break;
+            }
         }
         EnableGlobalIRQ(primask);
 
 #if defined(MCMGR_BUSY_POLL_COUNT) && (MCMGR_BUSY_POLL_COUNT > 0)
         if ((--poll_count) == 0U)
         {
-            return kStatus_MCMGR_Error;
+            primask = DisableGlobalIRQ();
+            status  = kStatus_MCMGR_Error;
+            break;
         }
 #endif
     }
+
+    mcmgr_mu_update_tx_int(txQueue);
+    EnableGlobalIRQ(primask);
+    return status;
 }
 
-/* Must not wait: it is used from ISRs and while the peer may not be servicing the MU yet. */
+/* Must not wait: it is used from interrupts and while the remote core may not be reading the MU yet. */
 static mcmgr_status_t mcmgr_mu_send_forced(MU_Type *base, uint32_t msg)
 {
-    mcmgr_status_t status = kStatus_MCMGR_Success;
-    uint32_t primask      = DisableGlobalIRQ();
-
+    mcmgr_status_t status        = kStatus_MCMGR_Success;
+    uint32_t primask             = DisableGlobalIRQ();
     mcmgr_mu_tx_queue_t *txQueue = mcmgr_mu_get_tx_queue(base, true);
 
     if (txQueue == ((void *)0))
@@ -116,19 +197,44 @@ static mcmgr_status_t mcmgr_mu_send_forced(MU_Type *base, uint32_t msg)
     {
         MU_SendMsgNonBlocking(base, MCMGR_MU_CHANNEL, msg);
     }
-    else if (mcmgr_mu_tx_queue_contains(txQueue, msg))
+    else if (mcmgr_mu_is_doorbell(msg))
     {
-        /* Identical message already queued, the peer handles it once. */
+        /* A waiting identical doorbell already makes the remote core process that virtqueue, and it does so
+           after reading the doorbell, so it also sees the data behind this one. */
+        if (!mcmgr_mu_tx_queue_contains(txQueue, msg))
+        {
+            if (txQueue->doorbellCount < (uint32_t)MCMGR_MU_RPMSG_DOORBELL_SLOTS)
+            {
+                txQueue->msgs[(txQueue->head + txQueue->count) % MCMGR_MU_TX_QUEUE_LENGTH] = msg;
+                txQueue->count++;
+                txQueue->doorbellCount++;
+                txQueue->queuedSeq++;
+            }
+            else
+            {
+                /* More distinct doorbells than MCMGR_MU_RPMSG_DOORBELL_SLOTS: configuration error. */
+                status = kStatus_MCMGR_Error;
+            }
+        }
     }
-    else if (txQueue->count < MCMGR_MU_FORCED_QUEUE_SIZE)
+#if (MCMGR_MU_FORCED_QUEUE_SIZE > 0)
+    else if (txQueue->eventCount < (uint32_t)MCMGR_MU_FORCED_QUEUE_SIZE)
     {
-        txQueue->msgs[(txQueue->head + txQueue->count) % MCMGR_MU_FORCED_QUEUE_SIZE] = msg;
+        /* Events are never merged: each one is delivered. */
+        txQueue->msgs[(txQueue->head + txQueue->count) % MCMGR_MU_TX_QUEUE_LENGTH] = msg;
         txQueue->count++;
-        MU_EnableInterrupts(base, (uint32_t)mcmgr_mu_tx_empty_int);
+        txQueue->eventCount++;
+        txQueue->queuedSeq++;
     }
+#endif
     else
     {
         status = kStatus_MCMGR_Error;
+    }
+
+    if (txQueue != ((void *)0))
+    {
+        mcmgr_mu_update_tx_int(txQueue);
     }
 
     EnableGlobalIRQ(primask);
@@ -144,25 +250,51 @@ mcmgr_status_t mcmgr_mu_send(MU_Type *base, uint32_t msg, bool forcedWrite)
     return mcmgr_mu_send_forced(base, msg);
 }
 
-/* Called from the MU ISR: write the oldest queued forced message once the peer has read the previous one. */
-static void mcmgr_mu_send_queued(MU_Type *base)
+void mcmgr_mu_tx_queue_reset(MU_Type *base)
+{
+    uint32_t primask             = DisableGlobalIRQ();
+    mcmgr_mu_tx_queue_t *txQueue = mcmgr_mu_get_tx_queue(base, false);
+
+    if (txQueue != ((void *)0))
+    {
+        mcmgr_mu_tx_queue_clear(txQueue);
+    }
+    else
+    {
+        MU_DisableInterrupts(base, (uint32_t)mcmgr_mu_tx_empty_int);
+    }
+
+    EnableGlobalIRQ(primask);
+}
+
+void mcmgr_mu_tx_queue_reset_all(void)
 {
     uint32_t primask = DisableGlobalIRQ();
 
+    for (uint32_t i = 0U; i < (uint32_t)MCMGR_CORECOUNT; i++)
+    {
+        if (s_mcmgrMuTxQueues[i].base != ((void *)0))
+        {
+            mcmgr_mu_tx_queue_clear(&s_mcmgrMuTxQueues[i]);
+        }
+    }
+
+    EnableGlobalIRQ(primask);
+}
+
+/* Called from the MU ISR: write the oldest waiting message once the remote core has read the previous one. */
+static void mcmgr_mu_send_queued(MU_Type *base)
+{
+    uint32_t primask             = DisableGlobalIRQ();
     mcmgr_mu_tx_queue_t *txQueue = mcmgr_mu_get_tx_queue(base, false);
 
     if (txQueue != ((void *)0))
     {
         if ((txQueue->count > 0U) && mcmgr_mu_tx_empty(base))
         {
-            MU_SendMsgNonBlocking(base, MCMGR_MU_CHANNEL, txQueue->msgs[txQueue->head]);
-            txQueue->head = (txQueue->head + 1U) % MCMGR_MU_FORCED_QUEUE_SIZE;
-            txQueue->count--;
+            mcmgr_mu_write_queued(txQueue);
         }
-        if (0U == txQueue->count)
-        {
-            MU_DisableInterrupts(base, (uint32_t)mcmgr_mu_tx_empty_int);
-        }
+        mcmgr_mu_update_tx_int(txQueue);
     }
 
     EnableGlobalIRQ(primask);
@@ -244,6 +376,8 @@ static void mu_isr(MU_Type *base, mcmgr_core_t coreNum)
     if (0UL != (flags & (uint32_t)kMU_ResetAssertInterruptFlag))
     {
         MU_ClearStatusFlags(base, (uint32_t)kMU_ResetAssertInterruptFlag);
+        /* Messages waiting for the reset core are meant for its previous run. */
+        mcmgr_mu_tx_queue_reset(base);
         if (MCMGR_eventTable[kMCMGR_RemoteCoreDownEvent].callback != ((void *)0))
         {
             MCMGR_eventTable[kMCMGR_RemoteCoreDownEvent].callback(
