@@ -425,17 +425,6 @@ void tearDown(void)
 {
 }
 
-/* This function is used for the Corn test automation framework
-   to breakpoint/stop the execution and to capture results
-   from the memory. It must be ensured that it will never be inlined
-   and optimized to allow proper address recognition and breakpoint
-   placement during the Corn execution. */
-__attribute__((noinline)) void CornBreakpointFunc(void)
-{
-    volatile int i = 0;
-    i++;
-}
-
 int main(int argc, char **argv)
 {
     BOARD_InitHardware();
@@ -493,8 +482,6 @@ int main(int argc, char **argv)
 #endif
 
     UnityEnd();
-    CornBreakpointFunc();
-
     while (1)
     {
     };

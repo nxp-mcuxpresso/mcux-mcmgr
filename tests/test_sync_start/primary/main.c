@@ -73,17 +73,6 @@ void tearDown(void)
 {
 }
 
-/* This function is used for the Corn test automation framework
-   to breakpoint/stop the execution and to capture results
-   from the memory. It must be ensured that it will never be inlined
-   and optimized to allow proper address recognition and breakpoint
-   placement during the Corn execution. */
-__attribute__((noinline)) void CornBreakpointFunc(void)
-{
-    volatile int i = 0;
-    i++;
-}
-
 static volatile int exceptionEvent   = 0;
 static volatile int appEvent         = 0;
 static volatile int remoteCoreUpDone = 0;
@@ -151,6 +140,13 @@ void mcmgr_test_start_register_trigger()
     // Did MCMGR_RegisterEvent function succeed?
     TEST_ASSERT(retVal == kStatus_MCMGR_Success);
 
+#if (defined(KW43B43ZC7_SERIES))
+    /* Remote core starts immediately after POR, sync primary and secondary core execution here.
+     * Use a volatile store so IAR release optimization does not elide the cross-core write. */
+    *(volatile uint32_t *)rpmsg_lite_base = (uint32_t)TEST_VALUE_16B;
+    /* Wait for secondary to observe the value and clear it to 0 */
+    while (*(volatile uint32_t *)rpmsg_lite_base == (uint32_t)TEST_VALUE_16B) {};
+#endif
 #if defined(KW45B41Z83_cm33_SERIES)
     retVal = MCMGR_StartCore(kMCMGR_Core1, BOOT_ADDRESS, 0xb0000000, kMCMGR_Start_Synchronous);
 #elif (defined(KW47B42ZB7_cm33_core0_SERIES) || defined(MCXW727C_cm33_core0_SERIES))
@@ -302,7 +298,6 @@ int main(void)
     /* Trigger the event on the secondary side to start code that causes hardfault */
     MCMGR_TriggerEvent(kMCMGR_Core1, kMCMGR_RemoteApplicationEvent, HARDFAULT_TRIGGER_EVENT);
 
-    CornBreakpointFunc();
     while (1)
         ;
 }

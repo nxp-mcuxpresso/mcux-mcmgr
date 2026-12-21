@@ -1,5 +1,5 @@
 #
-# Copyright 2024-2025 NXP
+# Copyright 2024-2026 NXP
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
@@ -40,5 +40,53 @@ rsource "./Kconfig.platform"
             This will expand number of application events available for MCMGR users.
             kMCMGR_RemoteApplicationEvent, kMCMGR_RemoteApplicationEvent1 .. kMCMGR_RemoteApplicationEvent4.
             Maximum value is 5.
+
+    config MCMGR_MU_PLATFORM
+        bool
+        default y if MCUX_COMPONENT_middleware.multicore.mcmgr.imxrt700 || \
+                     MCUX_COMPONENT_middleware.multicore.mcmgr.imxrt1160 || \
+                     MCUX_COMPONENT_middleware.multicore.mcmgr.imxrt1170 || \
+                     MCUX_COMPONENT_middleware.multicore.mcmgr.imxrt1180 || \
+                     MCUX_COMPONENT_middleware.multicore.mcmgr.k32l3a6 || \
+                     MCUX_COMPONENT_middleware.multicore.mcmgr.kw43b43 || \
+                     MCUX_COMPONENT_middleware.multicore.mcmgr.mcxw70 || \
+                     MCUX_COMPONENT_middleware.multicore.mcmgr.mcxl20 || \
+                     MCUX_COMPONENT_middleware.multicore.mcmgr.mcxe32b
+        help
+          The platform port sends MCMGR events through an MU register.
+
+    config MCMGR_MU_FORCED_QUEUE_SIZE
+        int "Forced events that can wait per MU, RPMsg-Lite doorbells excluded"
+        depends on MCMGR_MU_PLATFORM
+        range 0 32
+        default 3 if MCUX_COMPONENT_middleware.multicore.mcmgr.kw43b43 || \
+                     MCUX_COMPONENT_middleware.multicore.mcmgr.mcxw70
+        default 2
+        help
+          Number of events sent with MCMGR_TriggerEventForce(), other than RPMsg-Lite doorbells, that can wait
+          while the remote core has not read the previous MU message yet. Waiting events are sent in order from
+          the MU TX empty interrupt and are never merged. When this many are already waiting,
+          MCMGR_TriggerEventForce() returns kStatus_MCMGR_Error instead of overwriting a message.
+
+          Set it to the number of such events your application and middleware can send before the remote
+          core reads them. The default is 2; KW43B43 and MCXW70 reserve one more for the wireless
+          framework NBU fault trigger. 0 means these events are sent only when the MU is free.
+
+          Each entry costs 4 bytes per MU instance.
+
+    config MCMGR_MU_RPMSG_DOORBELL_SLOTS
+        int "RPMsg-Lite doorbells that can wait per MU"
+        depends on MCMGR_MU_PLATFORM
+        range 1 64
+        default 8 if MCUX_COMPONENT_middleware.multicore.mcmgr.imxrt700
+        default 2
+        help
+          Number of distinct RPMsg-Lite doorbells (kMCMGR_RemoteRPMsgEvent) that can wait for one MU.
+          A doorbell identical to one already waiting is merged into it, so this only has to cover the
+          distinct values: 2 per RPMsg-Lite link (one per vring) times the links using the MU.
+
+          The default is 2 (one link per MU). i.MX RT700 allows up to 4 links per core pair and defaults to 8.
+
+          Each entry costs 4 bytes per MU instance.
 
 endif

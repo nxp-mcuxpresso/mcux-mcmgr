@@ -95,6 +95,8 @@ test_weak_mu_isr_secondary_core:
     - -mdk@hyperram_debug
     - -mdk@hyperram_release
     frdmk32l3a6@cm0plus: []
+#    kw43evk_nbu@cm33_core1: []
+    frdmkw43_nbu@cm33_core1: []
     frdmmcxl255@cm0plus: []
     frdmimxrt700@cm33_core1: []
     frdmmcxe32b@core1: []

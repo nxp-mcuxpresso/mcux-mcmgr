@@ -9,6 +9,7 @@
 #include "mcmgr_internal_core_api.h"
 #include "fsl_device_registers.h"
 #include "fsl_mu.h"
+#include "mcmgr_mu_internal.h"
 
 /* At start make decision for what core mcmgr is build for at the compile time */
 #if (defined(FSL_FEATURE_MU_SIDE_A))
@@ -67,6 +68,9 @@ static mcmgr_status_t mcmgr_platform_init_internal_early(mcmgr_core_t coreNum)
         default:
             return kStatus_MCMGR_Error;
     }
+
+    /* Start without messages queued for a previous run */
+    mcmgr_mu_tx_queue_reset_all();
 
     /* Trigger core up event here, core is starting! */
     return mcmgr_trigger_event_internal(target_core, kMCMGR_RemoteCoreUpEvent, 0U, false);
@@ -279,27 +283,11 @@ mcmgr_status_t mcmgr_trigger_event_internal(mcmgr_core_t coreNum, mcmgr_event_ty
 
     uint32_t remoteData = (((uint32_t)type) << 16U) | (uint32_t)eventData;
 
-    /* When forcedWrite is false, execute the blocking call, i.e. wait until previously
-       sent data is processed. Otherwise, run the non-blocking version of the MU send function. */
-    if (false == forcedWrite)
-    {
-        /* This is a blocking call */
 #if defined(MCMGR_BUILD_FOR_CORE_0)
-        MU_SendMsg(MUA, MCMGR_MU_CHANNEL, remoteData);
+    return mcmgr_mu_send(MUA, remoteData, forcedWrite);
 #elif defined(MCMGR_BUILD_FOR_CORE_1)
-        MU_SendMsg(MUB, MCMGR_MU_CHANNEL, remoteData);
+    return mcmgr_mu_send(MUB, remoteData, forcedWrite);
 #endif
-    }
-    else
-    {
-        /* This is a non-blocking call */
-#if defined(MCMGR_BUILD_FOR_CORE_0)
-        MU_SendMsgNonBlocking(MUA, MCMGR_MU_CHANNEL, remoteData);
-#elif defined(MCMGR_BUILD_FOR_CORE_1)
-        MU_SendMsgNonBlocking(MUB, MCMGR_MU_CHANNEL, remoteData);
-#endif
-    }
-    return kStatus_MCMGR_Success;
 }
 
 /*!

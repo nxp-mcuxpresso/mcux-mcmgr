@@ -8,10 +8,8 @@
 #include "mcmgr_internal_core_api.h"
 #include "fsl_device_registers.h"
 #include "fsl_mu.h"
+#include "mcmgr_mu_internal.h"
 
-
-/* Boot Core Selection Fuse bit */
-#define BT_CORE_SEL_BIT 0x1000u
 
 /* MU TR/RR $MCMGR_MU_CHANNEL is managed by MCMGR */
 #define MU_RX_ISR_Handler(x)     MU_RX_ISR(x)
@@ -63,6 +61,9 @@ static mcmgr_status_t mcmgr_platform_init_internal_early(mcmgr_core_t coreNum)
 #else
     return kStatus_MCMGR_Error;
 #endif
+
+    /* Start without messages queued for a previous run */
+    mcmgr_mu_tx_queue_reset_all();
 
     /* Trigger core up event here, core is starting! */
     return mcmgr_trigger_event_internal(target_core, kMCMGR_RemoteCoreUpEvent, 0U, false);
@@ -258,27 +259,9 @@ mcmgr_status_t mcmgr_get_core_property_internal(mcmgr_core_t coreNum,
 mcmgr_core_t mcmgr_get_current_core_internal(void)
 {
 #if defined(FSL_FEATURE_MU_SIDE_A)
-    if (0U == (OCOTP->FUSEN[22].FUSE & BT_CORE_SEL_BIT))
-    {
-        /* CM4 is the boot core */
-        return kMCMGR_Core0;
-    }
-    else
-    {
-        /* CM7 is the boot core */
-        return kMCMGR_Core1;
-    }
-#else
-    if (0U == (OCOTP->FUSEN[22].FUSE & BT_CORE_SEL_BIT))
-    {
-        /* CM4 is the boot core */
-        return kMCMGR_Core1;
-    }
-    else
-    {
-        /* CM7 is the boot core */
-        return kMCMGR_Core0;
-    }
+    return kMCMGR_Core0;
+#else /* FSL_FEATURE_MU_SIDE_B */
+    return kMCMGR_Core1;
 #endif
 }
 
@@ -289,27 +272,11 @@ mcmgr_status_t mcmgr_trigger_event_internal(mcmgr_core_t coreNum, mcmgr_event_ty
 
     uint32_t remoteData = (((uint32_t)type) << 16U) | (uint32_t)eventData;
 
-    /* When forcedWrite is false, execute the blocking call, i.e. wait until previously
-       sent data is processed. Otherwise, run the non-blocking version of the MU send function. */
-    if (false == forcedWrite)
-    {
-        /* This is a blocking call */
 #if defined(FSL_FEATURE_MU_SIDE_A)
-        MU_SendMsg(MUA, MCMGR_MU_CHANNEL, remoteData);
+    return mcmgr_mu_send(MUA, remoteData, forcedWrite);
 #elif defined(FSL_FEATURE_MU_SIDE_B)
-        MU_SendMsg(MUB, MCMGR_MU_CHANNEL, remoteData);
+    return mcmgr_mu_send(MUB, remoteData, forcedWrite);
 #endif
-    }
-    else
-    {
-        /* This is a non-blocking call */
-#if defined(FSL_FEATURE_MU_SIDE_A)
-        MU_SendMsgNonBlocking(MUA, MCMGR_MU_CHANNEL, remoteData);
-#elif defined(FSL_FEATURE_MU_SIDE_B)
-        MU_SendMsgNonBlocking(MUB, MCMGR_MU_CHANNEL, remoteData);
-#endif
-    }
-    return kStatus_MCMGR_Success;
 }
 
 /*!
