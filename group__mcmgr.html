@@ -26,7 +26,7 @@
  <tr id="projectrow">
   <td id="projectlogo"><img alt="Logo" src="nxp_logo_small.png"/></td>
   <td id="projectalign">
-   <div id="projectname">Multicore Manager (MCMGR) User&#39;s Guide<span id="projectnumber">&#160;Rev. v5.3.0</span>
+   <div id="projectname">Multicore Manager (MCMGR) User&#39;s Guide<span id="projectnumber">&#160;Rev. v5.4.0</span>
    </div>
    <div id="projectbrief">NXP Semiconductors</div>
   </td>
@@ -206,6 +206,12 @@ Enumerations</h2></td></tr>
 &#160;&#160;<a class="el" href="group__mcmgr.html#ggaad6bc70b5f869884191902e305d51a0aa361e2a3ca65a507d707d0aa1ac638e3f">kMCMGR_CoreTypeDSPHifi1</a>
 , <br />
 &#160;&#160;<a class="el" href="group__mcmgr.html#ggaad6bc70b5f869884191902e305d51a0aa153f029b35dc633f245e25814c65833f">kMCMGR_CoreTypeDSPHifi4</a>
+, <br />
+&#160;&#160;<a class="el" href="group__mcmgr.html#ggaad6bc70b5f869884191902e305d51a0aadfdeb94403a85cd8619545207e9dd786">kMCMGR_CoreTypeDSPHifi5</a>
+, <br />
+&#160;&#160;<a class="el" href="group__mcmgr.html#ggaad6bc70b5f869884191902e305d51a0aa69cc544943cdd8f9b96f4789018bdcd5">kMCMGR_CoreTypeCoolfluxDSP3</a>
+, <br />
+&#160;&#160;<a class="el" href="group__mcmgr.html#ggaad6bc70b5f869884191902e305d51a0aa27f7d04c5bfb0a780cdc1a95d4a0c368">kMCMGR_CoreTypeCortexM55</a>
 <br />
  }</td></tr>
 <tr class="memdesc:gaad6bc70b5f869884191902e305d51a0a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Enumeration that defines property value of core type.  <a href="group__mcmgr.html#gaad6bc70b5f869884191902e305d51a0a">More...</a><br /></td></tr>
@@ -254,7 +260,7 @@ Enumerations</h2></td></tr>
  }</td></tr>
 <tr class="memdesc:ga0a45660b38a87ca65052a15d721a4949"><td class="mdescLeft">&#160;</td><td class="mdescRight">Type definition of event types. <br /></td></tr>
 <tr class="separator:ga0a45660b38a87ca65052a15d721a4949"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:gabbf6e7e7978f537eaa72ea8e95bd0f1f"><td class="memItemLeft" align="right" valign="top">enum &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="group__mcmgr.html#gabbf6e7e7978f537eaa72ea8e95bd0f1f">mcmgr_version_enum</a> { <b>kMCMGR_Version</b> = 0x00050300
+<tr class="memitem:gabbf6e7e7978f537eaa72ea8e95bd0f1f"><td class="memItemLeft" align="right" valign="top">enum &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="group__mcmgr.html#gabbf6e7e7978f537eaa72ea8e95bd0f1f">mcmgr_version_enum</a> { <b>kMCMGR_Version</b> = 0x00050400
  }</td></tr>
 <tr class="memdesc:gabbf6e7e7978f537eaa72ea8e95bd0f1f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Version of MCMGR.  <a href="group__mcmgr.html#gabbf6e7e7978f537eaa72ea8e95bd0f1f">More...</a><br /></td></tr>
 <tr class="separator:gabbf6e7e7978f537eaa72ea8e95bd0f1f"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -417,9 +423,15 @@ Functions</h2></td></tr>
 </td></tr>
 <tr><td class="fieldname"><a id="ggaad6bc70b5f869884191902e305d51a0aae85bf49f95cd80cbb1b293b5662366fc" name="ggaad6bc70b5f869884191902e305d51a0aae85bf49f95cd80cbb1b293b5662366fc"></a>kMCMGR_CoreTypeCortexM3&#160;</td><td class="fielddoc"><p>Cortex M3. </p>
 </td></tr>
-<tr><td class="fieldname"><a id="ggaad6bc70b5f869884191902e305d51a0aa361e2a3ca65a507d707d0aa1ac638e3f" name="ggaad6bc70b5f869884191902e305d51a0aa361e2a3ca65a507d707d0aa1ac638e3f"></a>kMCMGR_CoreTypeDSPHifi1&#160;</td><td class="fielddoc"><p>Cortex M3. </p>
+<tr><td class="fieldname"><a id="ggaad6bc70b5f869884191902e305d51a0aa361e2a3ca65a507d707d0aa1ac638e3f" name="ggaad6bc70b5f869884191902e305d51a0aa361e2a3ca65a507d707d0aa1ac638e3f"></a>kMCMGR_CoreTypeDSPHifi1&#160;</td><td class="fielddoc"><p>Hifi1 DSP. </p>
 </td></tr>
-<tr><td class="fieldname"><a id="ggaad6bc70b5f869884191902e305d51a0aa153f029b35dc633f245e25814c65833f" name="ggaad6bc70b5f869884191902e305d51a0aa153f029b35dc633f245e25814c65833f"></a>kMCMGR_CoreTypeDSPHifi4&#160;</td><td class="fielddoc"><p>Cortex M3. </p>
+<tr><td class="fieldname"><a id="ggaad6bc70b5f869884191902e305d51a0aa153f029b35dc633f245e25814c65833f" name="ggaad6bc70b5f869884191902e305d51a0aa153f029b35dc633f245e25814c65833f"></a>kMCMGR_CoreTypeDSPHifi4&#160;</td><td class="fielddoc"><p>Hifi4 DSP. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="ggaad6bc70b5f869884191902e305d51a0aadfdeb94403a85cd8619545207e9dd786" name="ggaad6bc70b5f869884191902e305d51a0aadfdeb94403a85cd8619545207e9dd786"></a>kMCMGR_CoreTypeDSPHifi5&#160;</td><td class="fielddoc"><p>Hifi5 DSP. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="ggaad6bc70b5f869884191902e305d51a0aa69cc544943cdd8f9b96f4789018bdcd5" name="ggaad6bc70b5f869884191902e305d51a0aa69cc544943cdd8f9b96f4789018bdcd5"></a>kMCMGR_CoreTypeCoolfluxDSP3&#160;</td><td class="fielddoc"><p>CoolFlux DSP3. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="ggaad6bc70b5f869884191902e305d51a0aa27f7d04c5bfb0a780cdc1a95d4a0c368" name="ggaad6bc70b5f869884191902e305d51a0aa27f7d04c5bfb0a780cdc1a95d4a0c368"></a>kMCMGR_CoreTypeCortexM55&#160;</td><td class="fielddoc"><p>Cortex M55. </p>
 </td></tr>
 </table>
 
@@ -875,7 +887,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Trigger event handler. </p>
-<p>This function triggers an event handler on the remote core.</p>
+<p>This function triggers an event handler on the remote core. It waits until the previously sent data has been consumed. On MU-based platforms, it also waits until every event queued by <a class="el" href="group__mcmgr.html#ga6e397db4f34069e7762c04488ab905d2" title="Trigger event handler, force version.">MCMGR_TriggerEventForce()</a> before this call has been sent, so this event cannot overtake them.</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">coreNum</td><td>Enum of core to be triggered. </td></tr>
@@ -884,7 +896,7 @@ Functions</h2></td></tr>
   </table>
   </dd>
 </dl>
-<dl class="section return"><dt>Returns</dt><dd>kStatus_MCMGR_Success on success, kStatus_MCMGR_Error on failure, or kStatus_MCMGR_NotReady if <a class="el" href="group__mcmgr.html#gab18e570ea8c466214b3725785d45aa35" title="Initialize the multicore manager.">MCMGR_Init()</a> has not been called successfully. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>kStatus_MCMGR_Success on success, kStatus_MCMGR_Error on failure (including MCMGR_BUSY_POLL_COUNT expiry), or kStatus_MCMGR_NotReady if <a class="el" href="group__mcmgr.html#gab18e570ea8c466214b3725785d45aa35" title="Initialize the multicore manager.">MCMGR_Init()</a> has not been called successfully. </dd></dl>
 
 </div>
 </div>
@@ -921,7 +933,11 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Trigger event handler, force version. </p>
-<p>This function triggers an event handler on the remote core, force version that does not check the consumption of previously sent data.</p>
+<p>This function triggers an event handler on the remote core, force version that does not wait for the consumption of previously sent data. It can be called from interrupt context. On MU-based platforms, an event that cannot be written because the previously sent data has not been consumed yet is queued and sent from the MU TX empty interrupt, in the order of the calls, instead of overwriting the previous data:</p><ul>
+<li>kMCMGR_RemoteRPMsgEvent (RPMsg-Lite doorbell): a doorbell identical to one the remote core has not read yet, still in the MU register or waiting, is merged into it, so a stream of identical doorbells never waits. Up to MCMGR_MU_RPMSG_DOORBELL_SLOTS distinct doorbells can wait.</li>
+<li>Any other event: never merged. Up to MCMGR_MU_FORCED_QUEUE_SIZE events can wait; when the queue is full, kStatus_MCMGR_Error is returned and the event is not sent. Both sizes are set per platform and can be changed through Kconfig or a compiler definition.</li>
+</ul>
+<dl class="section note"><dt>Note</dt><dd><a class="el" href="group__mcmgr.html#gabbdd762f564f67940ac4f91fd1dfc14d" title="Trigger event handler.">MCMGR_TriggerEvent()</a> and <a class="el" href="group__mcmgr.html#ga6e397db4f34069e7762c04488ab905d2" title="Trigger event handler, force version.">MCMGR_TriggerEventForce()</a> do not confirm that the remote core has received the event. Use an application-level acknowledgment when delivery must be confirmed.</dd></dl>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramdir">[in]</td><td class="paramname">coreNum</td><td>Enum of core to be triggered. </td></tr>

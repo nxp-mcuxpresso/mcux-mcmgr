@@ -33,7 +33,10 @@ var group__mcmgr =
       [ "kMCMGR_CoreTypeCortexM7", "group__mcmgr.html#ggaad6bc70b5f869884191902e305d51a0aae5015a4bd158184a81f1a413cf1001ba", null ],
       [ "kMCMGR_CoreTypeCortexM3", "group__mcmgr.html#ggaad6bc70b5f869884191902e305d51a0aae85bf49f95cd80cbb1b293b5662366fc", null ],
       [ "kMCMGR_CoreTypeDSPHifi1", "group__mcmgr.html#ggaad6bc70b5f869884191902e305d51a0aa361e2a3ca65a507d707d0aa1ac638e3f", null ],
-      [ "kMCMGR_CoreTypeDSPHifi4", "group__mcmgr.html#ggaad6bc70b5f869884191902e305d51a0aa153f029b35dc633f245e25814c65833f", null ]
+      [ "kMCMGR_CoreTypeDSPHifi4", "group__mcmgr.html#ggaad6bc70b5f869884191902e305d51a0aa153f029b35dc633f245e25814c65833f", null ],
+      [ "kMCMGR_CoreTypeDSPHifi5", "group__mcmgr.html#ggaad6bc70b5f869884191902e305d51a0aadfdeb94403a85cd8619545207e9dd786", null ],
+      [ "kMCMGR_CoreTypeCoolfluxDSP3", "group__mcmgr.html#ggaad6bc70b5f869884191902e305d51a0aa69cc544943cdd8f9b96f4789018bdcd5", null ],
+      [ "kMCMGR_CoreTypeCortexM55", "group__mcmgr.html#ggaad6bc70b5f869884191902e305d51a0aa27f7d04c5bfb0a780cdc1a95d4a0c368", null ]
     ] ],
     [ "_mcmgr_event_type_t", "group__mcmgr.html#ga0a45660b38a87ca65052a15d721a4949", null ],
     [ "_mcmgr_start_mode", "group__mcmgr.html#ga2b471b0504b78138baba1e17a05a9b9c", [
